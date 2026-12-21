@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIS</title>
+<meta name="claude:search" content="AXIS is a personal AI assistant and agent in the style of a voice-controlled helper. Talk or type to it; it answers out loud, searches the web with sources, reads images, keeps a task list and a memory of facts, and can check Gmail, draft emails, read and add Google Calendar events and search GitHub, asking for approval before changing anything. A glowing animated core shows when it is listening, thinking or speaking. Similar to a voice assistant, AI agent or chatbot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111317;--panel:#191c22;--panel2:#20242c;--line:#2c313b;--ink:#eef1f6;--mute:#9aa3b2;--blue:#4f8cff;--lime:#b8f26b;--rose:#ff7a8a;--sun:#ffd166}
+:root[data-theme=light]{color-scheme:light;--bg:#f4f5f8;--panel:#ffffff;--panel2:#eef0f5;--line:#d9dde6;--ink:#111317;--mute:#5a6273;--blue:#2f6bf0;--lime:#3d8b1f;--rose:#d2334a;--sun:#a86a00}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.05}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.muted{color:var(--mute)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;max-width:1280px;margin:0 auto;padding:16px;min-height:100%}
+@media(max-width:960px){.app{grid-template-columns:minmax(0,1fr)}}
+.main{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;min-height:calc(100vh - 32px);overflow:hidden}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.top{grid-template-columns:auto minmax(0,1fr)}.modes{grid-column:1/-1}}
+.orb{position:relative;width:72px;height:72px;flex:none}
+.orb i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--blue);opacity:.35}
+.orb i:nth-child(2){inset:10px;opacity:.6}
+.orb b{position:absolute;inset:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff 0,var(--blue) 45%,#1b3c8a 100%);box-shadow:0 0 24px var(--blue)}
+.orb.listening i{border-color:var(--lime);animation:ring 1.2s ease-out infinite}.orb.listening i:nth-child(2){animation-delay:.4s}.orb.listening b{background:radial-gradient(circle at 35% 35%,#fff 0,var(--lime) 45%,#3d6b14 100%);box-shadow:0 0 28px var(--lime)}
+.orb.thinking i{animation:spin 1.4s linear infinite;border-style:dashed;opacity:.7}.orb.thinking i:nth-child(2){animation-direction:reverse}
+.orb.speaking b{animation:pulse .5s ease-in-out infinite alternate}
+@keyframes ring{from{transform:scale(.8);opacity:.8}to{transform:scale(1.25);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{to{transform:scale(1.18)}}
+.who h1{font-size:30px;letter-spacing:.06em}
+.who p{margin:2px 0 0;font-size:14px}
+.modes{display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:12px}
+.modes button{border:0;background:transparent;border-radius:9px;min-height:40px;padding:0 14px;font-weight:600;font-size:14px;color:var(--mute)}
+.modes button[aria-pressed=true]{background:var(--blue);color:#fff}
+</style>
+<div class="app">
+<section class="main" aria-label="Conversation with AXIS">
+  <div class="top">
+    <div class="orb" id="orb" aria-hidden="true"><i></i><i></i><b></b></div>
+    <div class="who"><h1>AXIS</h1><p class="muted" id="status">Ready. Type or tap the mic.</p></div>
+    <div class="modes" role="group" aria-label="Mode">
+      <button id="mAgent" aria-pressed="true" title="Uses your tasks, memory, Gmail, Calendar and GitHub">Agent</button>
+      <button id="mWeb" aria-pressed="false" title="Searches the web and cites sources">Web research</button>
+    </div>
+  </div>
+
+<style>
+.log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:86%;padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;animation:in .25s ease both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.msg.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
+.msg.a .src{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;white-space:normal}
+.msg.a .src a{font-size:13px;color:var(--blue);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg .act{display:flex;gap:6px;margin-top:8px;white-space:normal}
+.msg .act button{border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;min-height:32px;padding:0 10px;color:var(--mute)}
+.step{align-self:flex-start;font-size:13px;color:var(--mute);background:transparent;border:1px dashed var(--line);border-radius:999px;padding:4px 12px}
+.approve{align-self:flex-start;max-width:86%;border:1px solid var(--sun);border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--sun) 10%,var(--panel))}
+.approve p{margin:0 0 10px;white-space:pre-wrap}
+.approve button{min-height:40px;border-radius:8px;padding:0 14px;font-weight:600;border:1px solid var(--line);background:var(--panel);margin-right:6px}
+.approve button.ok{background:var(--lime);color:#14200a;border-color:var(--lime)}
+.welcome{margin:auto;text-align:center;max-width:560px;padding:20px 0}
+.welcome h2{font-size:28px}
+.welcome p{margin:10px 0 18px}
+.skills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.skills button{border:1px solid var(--line);background:var(--panel2);border-radius:999px;min-height:44px;padding:0 16px;font-size:15px;font-weight:500;transition:border-color .15s,transform .15s}
+.skills button:hover{border-color:var(--blue);transform:translateY(-1px)}
+</style>
+  <div class="log" id="log" aria-live="polite">
+    <div class="welcome" id="welcome">
+      <h2>What should we get done?</h2>
+      <p class="muted">Ask anything. AXIS can plan your day, check your inbox, draft emails, book calendar time, research the web and remember what matters.</p>
+      <div class="skills" id="skills"></div>
+    </div>
+  </div>
+
+<style>
+.bar{border-top:1px solid var(--line);padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:end}
+.bar textarea{resize:none;min-height:48px;max-height:160px;border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.4}
+.ib{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center}
+.ib svg{width:22px;height:22px}
+.ib.on{background:var(--lime);border-color:var(--lime);color:#14200a}
+.send{background:var(--blue);border-color:var(--blue);color:#fff}
+.send:disabled{opacity:.45;cursor:not-allowed}
+.extras{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 12px 12px;font-size:13px}
+.extras label{display:flex;align-items:center;gap:6px;min-height:32px}
+.thumb{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 6px 3px 3px}
+.thumb img{width:28px;height:28px;object-fit:cover;border-radius:6px}
+.thumb button{border:0;background:none;color:var(--mute);min-height:28px}
+</style>
+  <form class="bar" id="form">
+    <button type="button" class="ib" id="attach" aria-label="Attach an image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.5 8.5a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.4-8.4"/></svg></button>
+    <textarea id="input" rows="1" placeholder="Ask AXIS anything…" aria-label="Message"></textarea>
+    <button type="button" class="ib" id="mic" aria-label="Talk to AXIS" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+    <button type="submit" class="ib send" id="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  </form>
+  <div class="extras">
+    <label><input type="checkbox" id="voice"> Speak answers out loud</label>
+    <span id="thumbs"></span>
+    <button type="button" class="ib" id="stop" hidden style="width:auto;height:32px;padding:0 10px;font-size:13px">Stop</button>
+    <button type="button" id="clear" style="margin-left:auto;border:0;background:none;color:var(--mute);min-height:32px">New conversation</button>
+  </div>
+</section>
+
+<style>
+aside{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.box h2{font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.box h2 span{font-family:Inter;font-size:13px;font-weight:500;color:var(--mute)}
+.list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.list li{display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:10px;background:var(--panel2);font-size:15px}
+.list li span{flex:1;overflow-wrap:anywhere}
+.list li.done span{text-decoration:line-through;color:var(--mute)}
+.list input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--lime)}
+.list .x{border:0;background:none;color:var(--mute);min-height:24px;padding:0 4px}
+.add{display:flex;gap:6px;margin-top:10px}
+.add input{flex:1;min-height:40px;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:0 10px;font-size:16px}
+.add button{min-height:40px;border:0;border-radius:10px;background:var(--blue);color:#fff;padding:0 12px;font-weight:600}
+.conn{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.conn li{display:flex;align-items:center;gap:8px}
+.conn i{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.conn i.on{background:var(--lime)}
+.empty{color:var(--mute);font-size:14px;margin:10px 0 0}
+</style>
+<aside>
+  <div class="box"><h2>Tasks <span id="taskCount"></span></h2>
+    <ul class="list" id="tasks"></ul><p class="empty" id="tasksEmpty">No tasks yet. Ask AXIS to plan something, or add one.</p>
+    <form class="add" id="taskForm"><input id="taskIn" placeholder="Add a task" aria-label="New task"><button>Add</button></form></div>
+  <div class="box"><h2>Memory <span>What AXIS knows about you</span></h2>
+    <ul class="list" id="mem"></ul><p class="empty" id="memEmpty">Tell AXIS "remember that…" and it will keep it here.</p></div>
+  <div class="box"><h2>Connections</h2>
+    <ul class="conn" id="conn"><li><i id="cGmail"></i>Gmail: search and draft emails</li><li><i id="cCal"></i>Google Calendar: read and add events</li><li><i id="cGh"></i>GitHub: search repositories</li><li><i id="cWeb"></i>Web search with sources</li><li><i id="cVoice"></i>Voice in and out</li></ul>
+    <p class="empty">AXIS never sends email. It saves drafts, and asks you before adding calendar events.</p></div>
+</aside>
+</div>
+<div id="toast" role="status" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id)
+const SKILLS = [
+  ["Plan my day", "Look at my calendar for today and tomorrow and my open tasks, then give me a short plan for today with times. Add any new tasks you suggest to my task list."],
+  ["Check my inbox", "Search my Gmail for unread messages from the last 3 days and tell me which ones need a reply, most important first."],
+  ["Draft a cold email", "Help me write a short cold email for my agency. Ask me who it's for first, then save it as a Gmail draft."],
+  ["Research a company", "I want to research a company before a sales call. Ask me which one."],
+  ["Content ideas", "Give me 10 short-form video ideas for my AI automation agency, each with a hook line."],
+  ["Find GitHub tools", "Search GitHub for the best free open-source tools for AI lead generation and summarize the top 5."],
+]
+
+let mode = "agent", sample = null, tts = null, dict = null, mcp = null, db = null, uid = null
+let servers = {}, chat = [], tasks = [], mem = [], images = [], busy = false, abort = null, canImages = false, canWeb = false
+
+// ---------- UI helpers ----------
+function setState(s, text) {
+  $("orb").className = "orb " + s
+  $("status").textContent = text
+}
+let tt
+function toast(m) { const t = $("toast"); t.textContent = m; t.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => t.style.opacity = 0, 2800) }
+function scrollDown() { const l = $("log"); l.scrollTop = l.scrollHeight }
+
+$("skills").append(...SKILLS.map(([label, prompt]) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = label
+  b.addEventListener("click", () => send(prompt)); return b
+}))
+
+function addBubble(role, text) {
+  $("welcome")?.remove()
+  const d = document.createElement("div")
+  d.className = "msg " + (role === "user" ? "u" : "a")
+  d.textContent = text
+  $("log").append(d); scrollDown(); return d
+}
+function addStep(text) {
+  const d = document.createElement("div"); d.className = "step"; d.textContent = text
+  $("log").append(d); scrollDown(); return d
+}
+function addActions(bubble, text) {
+  const a = document.createElement("div"); a.className = "act"
+  const c = document.createElement("button"); c.type = "button"; c.textContent = "Copy"
+  c.addEventListener("click", async () => { try { await navigator.clipboard.writeText(text); toast("Copied") } catch { toast("Couldn't copy here") } })
+  a.append(c)
+  if (tts) {
+    const s = document.createElement("button"); s.type = "button"; s.textContent = "Read aloud"
+    s.addEventListener("click", () => speak(text)); a.append(s)
+  }
+  bubble.append(a)
+}
+function addSources(bubble, sources) {
+  const ok = (sources || []).filter((s) => /^https?:\/\//.test(s.url)).slice(0, 6)
+  if (!ok.length) return
+  const w = document.createElement("div"); w.className = "src"
+  for (const s of ok) {
+    const a = document.createElement("a"); a.href = s.url; a.target = "_blank"; a.rel = "noopener"
+    a.textContent = s.title || new URL(s.url).hostname; w.append(a)
+  }
+  bubble.append(w)
+}
+
+// approval card: resolves true/false
+function askApproval(text) {
+  return new Promise((resolve) => {
+    const d = document.createElement("div"); d.className = "approve"
+    const p = document.createElement("p"); p.textContent = text
+    const ok = document.createElement("button"); ok.className = "ok"; ok.textContent = "Approve"
+    const no = document.createElement("button"); no.textContent = "Cancel"
+    const done = (v) => { ok.disabled = no.disabled = true; d.style.opacity = .6; resolve(v) }
+    ok.addEventListener("click", () => done(true)); no.addEventListener("click", () => done(false))
+    d.append(p, ok, no); $("log").append(d); scrollDown()
+    setState("", "Waiting for your approval")
+  })
+}
+
+// ---------- modes ----------
+function setMode(m) {
+  mode = m
+  $("mAgent").setAttribute("aria-pressed", String(m === "agent"))
+  $("mWeb").setAttribute("aria-pressed", String(m === "web"))
+}
+$("mAgent").addEventListener("click", () => setMode("agent"))
+$("mWeb").addEventListener("click", () => { if (!canWeb) return toast("Web search isn't available in this view"); setMode("web") })
+
+// ---------- connector calls ----------
+async function call(key, tool, input) {
+  const server = servers[key]
+  if (!mcp || !server) throw new Error(`${key} isn't connected for you. Connect it in Claude's settings.`)
+  try {
+    const r = await mcp.callTool(server, tool, input)
+    return r.payload ?? r.content?.map((c) => c.text).join("\n") ?? null
+  } catch (e) {
+    throw new Error(e?.code === "needs_reauth" ? `Reconnect ${key} in Claude's settings.` : (e?.message || `${key} didn't respond`))
+  }
+}
+const short = (v, n = 6000) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > n ? s.slice(0, n) + "…(cut)" : s }
+
+const TOOLS = [
+  { name: "add_task", description: "Add a task to the user's task list.", inputSchema: { type: "object", properties: { title: { type: "string" } }, required: ["title"] },
+    execute: async ({ title }) => { const t = await saveTask({ title: String(title).slice(0, 200) }); addStep("Added task: " + t.title); return { ok: true, id: t.id } } },
+  { name: "complete_task", description: "Mark a task done by id.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    execute: async ({ id }) => { const t = tasks.find((x) => x.id === id); if (!t) throw new Error("No task with that id"); await saveTask({ ...t, done: true }); addStep("Completed: " + t.title); return { ok: true } } },
+  { name: "remember", description: "Save a lasting fact about the user (business, preferences, people, goals) to memory. Only when the user states it.", inputSchema: { type: "object", properties: { fact: { type: "string" } }, required: ["fact"] },
+    execute: async ({ fact }) => { const m = await saveMem(String(fact).slice(0, 300)); addStep("Remembered: " + m.fact); return { ok: true } } },
+  { name: "calendar_list", description: "List the user's Google Calendar events. Times are local ISO like 2026-12-21T00:00:00 with no Z.", inputSchema: { type: "object", properties: { startTime: { type: "string" }, endTime: { type: "string" } } },
+    execute: async (i) => { addStep("Checking your calendar…"); const input = { pageSize: 25, orderBy: "startTime" }; if (i?.startTime) input.startTime = i.startTime; if (i?.endTime) input.endTime = i.endTime; return short(await call("calendar", "list_events", input)) } },
+  { name: "calendar_create", description: "Create a Google Calendar event. The user must approve it in the page first.", inputSchema: { type: "object", properties: { summary: { type: "string" }, startTime: { type: "string" }, endTime: { type: "string" }, description: { type: "string" } }, required: ["summary", "startTime", "endTime"] },
+    execute: async (i) => {
+      const ok = await askApproval(`Add to your calendar?\n${i.summary}\n${i.startTime.replace("T", " ")} → ${i.endTime.replace("T", " ")}`)
+      if (!ok) return { ok: false, reason: "The user declined." }
+      setState("thinking", "Adding the event…")
+      const input = { summary: i.summary, startTime: i.startTime, endTime: i.endTime }; if (i.description) input.description = i.description
+      const r = await call("calendar", "create_event", input); addStep("Event added: " + i.summary); return short(r, 1500)
+    } },
+  { name: "gmail_search", description: "Search the user's Gmail with Gmail query syntax (e.g. 'is:unread newer_than:3d'). Returns thread previews.", inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+    execute: async ({ query }) => { addStep("Searching Gmail: " + query); return short(await call("gmail", "search_threads", { query, pageSize: 15, view: "THREAD_VIEW_SUMMARY" })) } },
+  { name: "gmail_draft", description: "Save an email as a Gmail DRAFT (never sends). Only use recipient addresses the user typed.", inputSchema: { type: "object", properties: { to: { type: "array", items: { type: "string" } }, subject: { type: "string" }, body: { type: "string" } }, required: ["subject", "body"] },
+    execute: async (i) => { addStep("Saving a Gmail draft…"); const input = { subject: i.subject, body: i.body }; if (Array.isArray(i.to) && i.to.length) input.to = i.to; const r = await call("gmail", "create_draft", input); addStep("Draft saved in Gmail: " + i.subject); return short(r, 800) } },
+  { name: "github_search", description: "Search GitHub repositories (GitHub search syntax, e.g. 'lead generation stars:>500').", inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+    execute: async ({ query }) => { addStep("Searching GitHub: " + query); return short(await call("github", "search_repositories", { query, perPage: 8 })) } },
+]
+
+function context() {
+  const now = new Date()
+  const local = now.toLocaleString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })
+  const iso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
+  return `You are AXIS, a sharp, efficient personal AI assistant for a business owner. Be direct and practical. Reply in the user's language.
+Write plain text: short paragraphs, "- " bullets for lists, no markdown headings, no tables, no asterisks.
+Now: ${local} (local ISO ${iso}).
+${mode === "agent" ? `You can use tools for tasks, memory, Google Calendar, Gmail and GitHub. Use them when they help; say briefly what you did. Never invent email addresses. Emails are saved as drafts only. If a connector isn't available, say so and continue.` : `Search the web when the question needs current facts, and base your answer on what you find.`}
+What you remember about the user:
+${mem.length ? mem.map((m) => "- " + m.fact).join("\n") : "- (nothing yet)"}
+Open tasks:
+${tasks.filter((t) => !t.done).map((t) => `- [${t.id}] ${t.title}`).join("\n") || "- (none)"}`
+}
+
+// ---------- send ----------
+async function send(text) {
+  text = (text ?? $("input").value).trim()
+  if (!text || busy) return
+  if (!sample) return toast("AXIS needs Claude to answer. Open this page in Claude.")
+  $("input").value = ""; autosize()
+  busy = true; $("send").disabled = true; $("stop").hidden = false
+  const imgs = images; images = []; drawThumbs()
+  addBubble("user", text + (imgs.length ? `  [${imgs.length} image${imgs.length > 1 ? "s" : ""}]` : ""))
+  chat.push({ role: "user", content: text }); saveChat()
+  const history = chat.slice(-16)
+  const input = history.map((m, i) => ({ role: m.role, content: i === 0 ? context() + "\n\nUser: " + m.content : m.content }))
+  if (input[0].role !== "user") input.shift()
+  const bubble = addBubble("assistant", "…")
+  setState("thinking", mode === "web" ? "Searching the web…" : "Thinking…")
+  abort = new AbortController()
+  const opts = { signal: abort.signal, cache: false, modelTier: "default", onText: ({ text }) => { bubble.textContent = text; scrollDown(); setState("thinking", "Writing…") } }
+  if (mode === "web") opts.webSearch = true; else opts.tools = TOOLS
+  if (imgs.length && canImages) opts.images = imgs
+  try {
+    const r = await sample(input, opts)
+    const answer = (r.text || "").trim() || "Done."
+    bubble.textContent = answer
+    addSources(bubble, r.sources)
+    addActions(bubble, answer)
+    chat.push({ role: "assistant", content: answer }); saveChat()
+    if ($("voice").checked) await speak(answer)
+    else setState("", "Ready.")
+  } catch (e) {
+    const msg = e?.code === "rate_limited" ? "You've hit Claude's usage limit for now. Try again in a little while." : e?.code === "not_granted" ? "AXIS needs permission to use Claude. Allow it when asked." : e?.name === "AbortError" || e?.code === "aborted" ? "Stopped." : (e?.text || "Something went wrong: " + (e?.message || "try again"))
+    bubble.textContent = msg
+    if (e?.text) chat.push({ role: "assistant", content: e.text })
+    setState("", "Ready.")
+  } finally {
+    busy = false; $("send").disabled = false; $("stop").hidden = true; abort = null
+  }
+}
+$("form").addEventListener("submit", (e) => { e.preventDefault(); send() })
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send() } })
+function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px" }
+$("input").addEventListener("input", autosize)
+$("stop").addEventListener("click", () => { abort?.abort(); tts?.stop() })
+$("clear").addEventListener("click", async () => {
+  const old = chat; chat = []; saveChat()
+  $("log").replaceChildren(); const w = document.createElement("div"); w.className = "welcome"; w.id = "welcome"
+  w.innerHTML = '<h2>New conversation</h2><p class="muted">Your tasks and memory are kept.</p>'
+  $("log").append(w); toast(old.length ? "Started a new conversation" : "Ready")
+})
+
+// ---------- voice ----------
+async function speak(text) {
+  if (!tts) { setState("", "Ready."); return }
+  try { setState("speaking", "Speaking…"); await tts.speak(text.slice(0, 2000)) } catch {} finally { setState("", "Ready.") }
+}
+let listening = false, heard = ""
+$("mic").addEventListener("click", () => {
+  if (!dict) return toast("Voice input works in Chrome or the Claude desktop app")
+  if (listening) { dict.stop().catch(() => {}); return }
+  heard = ""
+  dict.start().catch((e) => { if (e?.code === "not_granted") toast("Microphone not allowed. You can still type."); setMicUI(false) })
+})
+function setMicUI(on) { listening = on; $("mic").classList.toggle("on", on); $("mic").setAttribute("aria-pressed", String(on)); if (on) setState("listening", "Listening… tap the mic when you're done"); else if (!busy) setState("", "Ready.") }
+
+// ---------- images ----------
+$("attach").addEventListener("click", () => canImages ? $("file").click() : toast("Image reading isn't available in this view"))
+$("file").addEventListener("change", () => { const f = $("file").files[0]; $("file").value = ""; if (!f) return; if (f.size > 5e6) return toast("Image is over 5 MB"); images = [f]; drawThumbs() })
+function drawThumbs() {
+  const w = $("thumbs"); w.replaceChildren()
+  for (const f of images) {
+    const d = document.createElement("span"); d.className = "thumb"
+    const img = document.createElement("img"); img.alt = ""; img.src = URL.createObjectURL(f)
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "Remove"; x.addEventListener("click", () => { images = []; drawThumbs() })
+    d.append(img, x); w.append(d)
+  }
+}
+
+// ---------- tasks & memory ----------
+const id = () => crypto.randomUUID()
+async function saveTask(t) {
+  const task = { id: t.id || id(), title: t.title, done: !!t.done, at: t.at || Date.now() }
+  const i = tasks.findIndex((x) => x.id === task.id); if (i >= 0) tasks[i] = task; else tasks.push(task)
+  drawTasks()
+  if (db && uid) await db.doc(`data/users/${uid}/lists/tasks/${task.id}`).set(task).catch(() => toast("Couldn't save the task"))
+  return task
+}
+async function delTask(tid) { tasks = tasks.filter((x) => x.id !== tid); drawTasks(); if (db && uid) db.doc(`data/users/${uid}/lists/tasks/${tid}`).delete().catch(() => {}) }
+async function saveMem(fact) {
+  const m = { id: id(), fact, at: Date.now() }; mem.push(m); drawMem()
+  if (db && uid) await db.doc(`data/users/${uid}/lists/memory/${m.id}`).set(m).catch(() => toast("Couldn't save to memory"))
+  return m
+}
+async function delMem(mid) { mem = mem.filter((x) => x.id !== mid); drawMem(); if (db && uid) db.doc(`data/users/${uid}/lists/memory/${mid}`).delete().catch(() => {}) }
+function drawTasks() {
+  const ul = $("tasks"); ul.replaceChildren()
+  const sorted = [...tasks].sort((a, b) => a.done - b.done || a.at - b.at)
+  for (const t of sorted) {
+    const li = document.createElement("li"); if (t.done) li.className = "done"
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = t.done; cb.setAttribute("aria-label", "Done: " + t.title)
+    cb.addEventListener("change", () => saveTask({ ...t, done: cb.checked }))
+    const s = document.createElement("span"); s.textContent = t.title
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Delete " + t.title); x.addEventListener("click", () => delTask(t.id))
+    li.append(cb, s, x); ul.append(li)
+  }
+  $("tasksEmpty").hidden = tasks.length > 0
+  const open = tasks.filter((t) => !t.done).length
+  $("taskCount").textContent = tasks.length ? `${open} open` : ""
+}
+function drawMem() {
+  const ul = $("mem"); ul.replaceChildren()
+  for (const m of mem) {
+    const li = document.createElement("li")
+    const s = document.createElement("span"); s.textContent = m.fact
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Forget " + m.fact); x.addEventListener("click", () => delMem(m.id))
+    li.append(s, x); ul.append(li)
+  }
+  $("memEmpty").hidden = mem.length > 0
+}
+$("taskForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("taskIn").value.trim(); if (v) { saveTask({ title: v }); $("taskIn").value = "" } })
+
+let chatTimer
+function saveChat() {
+  clearTimeout(chatTimer)
+  chatTimer = setTimeout(() => { if (db && uid) db.doc(`data/users/${uid}/chat`).set({ messages: chat.slice(-40), at: Date.now() }).catch(() => {}) }, 400)
+}
+
+drawTasks(); drawMem()
+
+// ---------- boot ----------
+;(async () => {
+  const use = (n) => self.claude?.use?.(n) ?? Promise.resolve(null)
+  const [s, t, d, m, dbx, u] = await Promise.all(["sample", "tts", "dictation", "mcp", "db", "user"].map((n) => use(n).catch(() => null)))
+  sample = s; tts = t; dict = d; mcp = m; db = dbx
+  if (!sample) setState("", "Open this page in Claude to talk to AXIS.")
+  try { const lim = await sample?.limits?.(); canImages = !!lim?.images; canWeb = !!lim?.webSearch } catch {}
+  $("cWeb").classList.toggle("on", canWeb)
+  $("cVoice").classList.toggle("on", !!(tts || dict))
+  if (!canImages) $("attach").hidden = true
+  if (!dict) $("mic").hidden = true
+  if (!tts) $("voice").closest("label").hidden = true
+  dict?.onState?.(({ state }) => {
+    setMicUI(state === "listening")
+    if (state === "idle" && heard.trim()) { const txt = heard.trim(); heard = ""; $("voice").checked = $("voice").checked || !!tts; send(txt) }
+  })
+  dict?.onPartial?.(({ text }) => { $("input").value = (heard + " " + text).trim(); autosize() })
+  dict?.onFinal?.(({ text }) => { heard = (heard + " " + text).trim(); $("input").value = heard; autosize() })
+  tts?.onState?.(({ state }) => { if (state === "speaking") setState("speaking", "Speaking…"); else if (!busy && !listening) setState("", "Ready.") })
+
+  if (mcp) {
+    try {
+      const { servers: list } = await mcp.listTools()
+      for (const sv of list || []) {
+        const n = sv.server.toLowerCase(), names = (sv.tools || []).map((x) => x.name)
+        if (n.includes("gmail") && names.includes("create_draft")) servers.gmail = sv.server
+        if (n.includes("calendar") && names.includes("list_events")) servers.calendar = sv.server
+        if (n.includes("github") && names.includes("search_repositories")) servers.github = sv.server
+      }
+    } catch {}
+  }
+  $("cGmail").classList.toggle("on", !!servers.gmail)
+  $("cCal").classList.toggle("on", !!servers.calendar)
+  $("cGh").classList.toggle("on", !!servers.github)
+
+  try {
+    uid = await u?.id?.()
+    if (db && uid) {
+      const [ts, ms, cs] = await Promise.all([
+        db.collection(`data/users/${uid}/lists/tasks`).get(),
+        db.collection(`data/users/${uid}/lists/memory`).get(),
+        db.doc(`data/users/${uid}/chat`).get(),
+      ])
+      tasks = ts.docs.map((x) => ({ ...x.data() })); mem = ms.docs.map((x) => ({ ...x.data() })).sort((a, b) => a.at - b.at)
+      drawTasks(); drawMem()
+      if (cs.exists && Array.isArray(cs.data().messages) && cs.data().messages.length && !chat.length) {
+        chat = cs.data().messages.map((x) => ({ role: x.role, content: x.content }))
+        for (const msg of chat.slice(-12)) { const b = addBubble(msg.role, msg.content); if (msg.role === "assistant") addActions(b, msg.content) }
+      }
+    }
+  } catch { toast("Couldn't load your saved tasks and memory") }
+})()
+}
+</script>
+</body>
+</html>
